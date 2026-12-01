@@ -102,7 +102,7 @@
                             <legend>Translation provider</legend>
                             <p class="field-note">
                                 Google Translate works without setup. DeepL and Custom AI use your own API credentials.
-                                Custom AI supports OpenAI-compatible Chat Completions services.
+                                Gemini uses your Google AI Studio key. Custom AI supports other OpenAI-compatible Chat Completions services.
                             </p>
                             <label class="provider-option">
                                 <input type="radio" name="translationProvider" value="googletrans" checked />
@@ -111,6 +111,10 @@
                             <label class="provider-option">
                                 <input type="radio" name="translationProvider" value="deepl" />
                                 <span>DeepL</span>
+                            </label>
+                            <label class="provider-option">
+                                <input type="radio" name="translationProvider" value="gemini" />
+                                <span>Google Gemini API (Flash-Lite)</span>
                             </label>
                             <label class="provider-option">
                                 <input type="radio" name="translationProvider" value="custom" />
@@ -124,6 +128,18 @@
                                 Get your API key here
                             </a>
                         </label>
+                        <div id="geminiFields" class="deepl-key-field" hidden>
+                            <label>
+                                <span>Google Gemini API key</span>
+                                <input id="geminiApiKey" type="password" autocomplete="off" />
+                            </label>
+                            <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Get your free Gemini API key</a>
+                            <label>
+                                <span>Model ID</span>
+                                <input id="geminiModel" type="text" value="gemini-flash-lite-latest" placeholder="gemini-flash-lite-latest" autocomplete="off" />
+                            </label>
+                            <small>Uses Google's OpenAI-compatible Chat Completions endpoint. Your API key is used by this add-on server to translate subtitle batches.</small>
+                        </div>
                         <div id="customAiFields" class="deepl-key-field" hidden>
                             <label>
                                 <span>API Base URL</span>
