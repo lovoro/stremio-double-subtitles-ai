@@ -85,6 +85,9 @@ function createApp() {
     app.get("/configure/:sourceLang/:targetLang/groq/:groqApiKey/:groqModel/configure", (req, res) => {
         res.redirect("/");
     });
+    app.get("/configure/:sourceLang/:targetLang/gemini/:geminiApiKey/:geminiModel/configure", (req, res) => {
+        res.redirect("/");
+    });
     app.get("/configure/:sourceLang/:targetLang/custom/:customApiBaseUrl/:customApiKey/:customModel/configure", (req, res) => {
         res.redirect("/");
     });
@@ -189,6 +192,17 @@ function createApp() {
     );
 
     app.post(
+        "/configure/:sourceLang/:targetLang/gemini/:geminiApiKey/:geminiModel/api/v1/translate",
+        ...translateLocalBatch((params) => ({
+            sourceLang: params.sourceLang,
+            targetLang: params.targetLang,
+            translationProvider: "gemini",
+            geminiApiKey: decodeProviderKey(params.geminiApiKey),
+            geminiModel: decodeProviderKey(params.geminiModel),
+        })),
+    );
+
+    app.post(
         "/configure/:sourceLang/:targetLang/custom/:customApiBaseUrl/:customApiKey/:customModel/api/v1/translate",
         ...translateLocalBatch((params) => ({
             sourceLang: params.sourceLang,
@@ -225,6 +239,16 @@ function createApp() {
         } catch (error) {
             next(error);
         }
+    });
+
+    app.use("/configure/:sourceLang/:targetLang/gemini/:geminiApiKey/:geminiModel", (req, res, next) => {
+        getConfiguredRouter(configuredRouters, {
+            geminiApiKey: decodeProviderKey(req.params.geminiApiKey),
+            geminiModel: decodeProviderKey(req.params.geminiModel),
+            sourceLang: req.params.sourceLang,
+            targetLang: req.params.targetLang,
+            translationProvider: "gemini",
+        })(req, res, next);
     });
 
     app.use("/configure/:sourceLang/:targetLang/custom/:customApiBaseUrl/:customApiKey/:customModel", (req, res, next) => {
