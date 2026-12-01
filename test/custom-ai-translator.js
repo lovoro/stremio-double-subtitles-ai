@@ -70,4 +70,40 @@ describe("OpenAI-compatible custom AI translator", function () {
         assert.equal(request.options.headers.Authorization, "Bearer google-test-key");
         assert.equal(request.body.model, "gemini-flash-lite-latest");
     });
+    it("requests Gemini streaming and joins split SSE content deltas", async function () {
+        const { translateCues } = require("../lib/translator");
+        const config = getSubtitleConfig({
+            translationProvider: "gemini",
+            geminiApiKey: "google-test-key",
+            sourceLang: "en",
+            targetLang: "zh-CN",
+        });
+        let request;
+        global.fetch = async (url, options) => {
+            request = { url, body: JSON.parse(options.body) };
+            const events = [
+                'data: {"choices":[{"delta":{"content":"{\\"translations\\":["}}]}\n\n',
+                'data: {"choices":[{"delta":{"content":"\\"你好\\",\\"再见\\"]}"}}]}\n\n',
+                "data: [DONE]\n\n",
+            ];
+            const stream = new ReadableStream({
+                start(controller) {
+                    controller.enqueue(new TextEncoder().encode(events[0]));
+                    controller.enqueue(new TextEncoder().encode(events[1]));
+                    controller.enqueue(new TextEncoder().encode(events[2]));
+                    controller.close();
+                },
+            });
+            return new Response(stream, {
+                status: 200,
+                headers: { "content-type": "text/event-stream" },
+            });
+        };
+
+        const result = await translateCues([{ text: "Hello" }, { text: "Goodbye" }], config);
+        assert.deepEqual(result, ["你好", "再见"]);
+        assert.equal(request.body.stream, true);
+        assert.equal(request.body.model, "gemini-flash-lite-latest");
+    });
+
 });
