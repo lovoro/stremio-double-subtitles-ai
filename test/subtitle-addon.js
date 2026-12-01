@@ -1,6 +1,33 @@
 const assert = require("assert");
 const { once } = require("events");
 const { getJson, getResponse, getText } = require("./helpers/http");
+const { createManifest, getProviderLabel } = require("../addon");
+
+describe("configured addon manifest", function () {
+    it("uses the Gemini provider label", function () {
+        assert.equal(getProviderLabel({ translationProvider: "gemini" }), "Gemini");
+        assert.match(createManifest({
+            sourceLang: "en",
+            targetLang: "zh-CN",
+            translationProvider: "gemini",
+        }).description, /translation via Gemini$/);
+    });
+
+    it("uses the custom model name without relying on Groq configuration", function () {
+        assert.equal(
+            getProviderLabel({ translationProvider: "custom", customModel: "qwen-plus", groqModel: "legacy-model" }),
+            "Custom AI (qwen-plus)",
+        );
+        assert.equal(getProviderLabel({ translationProvider: "custom" }), "Custom AI (model)");
+    });
+
+    it("keeps the legacy Groq model label provider-specific", function () {
+        assert.equal(
+            getProviderLabel({ translationProvider: "groq", groqModel: "llama-3.3-70b-versatile" }),
+            "Groq (llama-3.3-70b-versatile)",
+        );
+    });
+});
 
 describe("live configured subtitle addon", function () {
     let server;
