@@ -102,6 +102,46 @@ describe("translator retries", function () {
 
         assert.equal(calls, 3);
     });
+    it("uses streaming for OpenAI-compatible Custom AI providers", async function () {
+        const config = getSubtitleConfig({
+            customApiKey: "test-key",
+            customApiBaseUrl: "https://ai.example.test/v1",
+            customModel: "test-model",
+            sourceLang: "en",
+            targetLang: "zh-CN",
+            translationProvider: "custom",
+        });
+        let requestBody;
+        global.fetch = async (_url, options) => {
+            requestBody = JSON.parse(options.body);
+            return {
+                ok: true,
+                headers: { get: () => "text/event-stream" },
+                body: {
+                    getReader() {
+                        const chunks = [
+                            'data: {"choices":[{"delta":{"content":"{\\"translations\\":["}}]}\n\n',
+                            'data: {"choices":[{"delta":{"content":"\\"你好\\"]}"}}]}\n\n',
+                            "data: [DONE]\n\n",
+                        ];
+                        return {
+                            async read() {
+                                return chunks.length
+                                    ? { value: new TextEncoder().encode(chunks.shift()), done: false }
+                                    : { value: undefined, done: true };
+                            },
+                        };
+                    },
+                },
+            };
+        };
+
+        const translated = await translateCues([{ text: "Hello" }], config);
+
+        assert.equal(requestBody.stream, true);
+        assert.deepEqual(translated, ["你好"]);
+    });
+
     it("does not fall back to Google when the selected Custom AI provider fails", async function () {
         const config = getSubtitleConfig({
             customApiKey: "test-key",
