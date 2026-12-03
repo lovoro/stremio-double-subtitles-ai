@@ -32,4 +32,4 @@ The generated subtitle is one double subtitle: source language on top, translate
 
 Choose **Custom AI** and enter the API Base URL, API Key, and Model ID. The addon appends `/chat/completions` automatically (or uses the endpoint as-is if that suffix is already present). Use any service that supports the OpenAI-compatible Chat Completions format. Google Translate and DeepL remain available with their original configuration flows.
 
-Server environment variables are `CUSTOM_AI_BASE_URL`, `CUSTOM_AI_API_KEY`, and `CUSTOM_AI_MODEL`. 
+Server environment variables are `CUSTOM_AI_BASE_URL`, `CUSTOM_AI_API_KEY`, and `CUSTOM_AI_MODEL`. Custom AI providers use OpenAI-compatible streaming responses when available; gateways that return a regular JSON response are still supported. Requests run one batch at a time by default to reduce upstream throttling. The request timeout defaults to 120 seconds and can be adjusted with `CUSTOM_AI_TIMEOUT_MS` (minimum 10,000 ms; maximum 300,000 ms). 
