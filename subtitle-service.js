@@ -404,6 +404,9 @@ function createSubtitleOption(args, subtitle, config) {
         customApiBaseUrl: config.customApiBaseUrl,
         customModel: config.customModel,
         customApiKey: config.customApiKey,
+        geminiApiKey: config.geminiApiKey,
+        geminiModel: config.geminiModel,
+        translationPipelineVersion: "selected-provider-only-v1",
         subtitleId: subtitle.id,
         subtitleUrl: subtitle.url,
     });
@@ -418,27 +421,21 @@ function createSubtitleOption(args, subtitle, config) {
     }
 
     const baseUrl = getPublicBaseUrl();
-    if (["custom", "groq"].includes(translationProvider(config))) {
-        return [
-            {
-                id: `opensubtitles-v3-${subtitle.id} (Google)`,
-                url: `${baseUrl}/generated-subtitles/${key}/google.vtt`,
-                lang: config.stremioTargetLanguage,
-                label: "Google (Instant)",
-            },
-            {
-                id: `opensubtitles-v3-${subtitle.id} (AI)`,
-                url: `${baseUrl}/generated-subtitles/${key}/ai.vtt`,
-                lang: config.stremioTargetLanguage,
-                label: "Custom AI (Final)",
-            },
-        ];
-    }
+    const provider = translationProvider(config);
+    const providerLabels = {
+        googletrans: "Google Translate",
+        deepl: "DeepL",
+        gemini: "Gemini",
+        groq: "Groq",
+        custom: "Custom AI",
+    };
+    const providerLabel = providerLabels[provider] || provider;
 
     return [{
-        id: `opensubtitles-v3-${subtitle.id} (${translationProvider(config) === "deepl" ? "DeepL" : "Google"})`,
+        id: `opensubtitles-v3-${subtitle.id} (${providerLabel})`,
         url: `${baseUrl}/generated-subtitles/${key}.vtt`,
         lang: config.stremioTargetLanguage,
+        label: providerLabel,
     }];
 }
 
