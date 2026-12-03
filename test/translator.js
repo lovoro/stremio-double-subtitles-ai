@@ -102,4 +102,30 @@ describe("translator retries", function () {
 
         assert.equal(calls, 3);
     });
+    it("does not fall back to Google when the selected Custom AI provider fails", async function () {
+        const config = getSubtitleConfig({
+            customApiKey: "test-key",
+            customApiBaseUrl: "https://ai.example.test/v1",
+            customModel: "test-model",
+            sourceLang: "en",
+            targetLang: "zh-CN",
+            translationProvider: "custom",
+        });
+        let calls = 0;
+        global.fetch = async () => {
+            calls += 1;
+            return {
+                ok: false,
+                status: 503,
+                statusText: "Service Unavailable",
+                async text() { return JSON.stringify({ error: { message: "AI unavailable" } }); },
+            };
+        };
+
+        await assert.rejects(
+            () => translateCues([{ text: "Hello" }], config),
+            /AI unavailable/,
+        );
+        assert.equal(calls, 1, "only the selected AI provider should be called");
+    });
 });
