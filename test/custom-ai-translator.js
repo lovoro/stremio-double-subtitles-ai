@@ -106,4 +106,126 @@ describe("OpenAI-compatible custom AI translator", function () {
         assert.equal(request.body.model, "gemini-flash-lite-latest");
     });
 
+    it("emits streamed items only once each string is complete, even when an escape is split across deltas", async function () {
+        const config = getSubtitleConfig({
+            customApiBaseUrl: "https://example.com/v1",
+            customApiKey: "custom-secret",
+            customModel: "provider/model-name",
+            translationProvider: "custom",
+            sourceLang: "en",
+            targetLang: "zh-CN",
+        });
+        // The joined model output is {"translations":["他说\\"你好\\"","再见"]}.
+        // The first delta ends mid-escape and the second ends mid-escape too,
+        // so neither may produce an item yet.
+        const contentChunks = ['{"translations":["他说\\', '"你好\\', '","再见"]}'];
+        const events = contentChunks.map(
+            (content) => `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`,
+        );
+        events.push("data: [DONE]\n\n");
+        const emissions = [];
+        let emissionsBeforeLastChunk = null;
+        global.fetch = async () => {
+            const stream = new ReadableStream({
+                start(controller) {
+                    const encoder = new TextEncoder();
+                    controller.enqueue(encoder.encode(events[0]));
+                    controller.enqueue(encoder.encode(events[1]));
+                    setTimeout(() => {
+                        emissionsBeforeLastChunk = emissions.slice();
+                        controller.enqueue(encoder.encode(events[2]));
+                        controller.enqueue(encoder.encode(events[3]));
+                        controller.close();
+                    }, 30);
+                },
+            });
+            return new Response(stream, {
+                status: 200,
+                headers: { "content-type": "text/event-stream" },
+            });
+        };
+
+        const result = await translateCustomAIBatch(["He said hello", "Goodbye"], config, {
+            stream: true,
+            onItem: (index, text) => emissions.push([index, text]),
+        });
+        assert.deepEqual(result, ['他说"你好"', "再见"]);
+        assert.deepEqual(emissionsBeforeLastChunk, []);
+        assert.deepEqual(emissions, [[0, '他说"你好"'], [1, "再见"]]);
+    });
+
+    it("delivers a cue translation to onCueTranslated before the model stream finishes", async function () {
+        const { translateCues } = require("../lib/translator");
+        const config = getSubtitleConfig({
+            translationProvider: "gemini",
+            geminiApiKey: "google-test-key",
+            sourceLang: "en",
+            targetLang: "zh-CN",
+        });
+        const contentChunks = ['{"translations":["欢迎","告', '别"]}'];
+        const events = contentChunks.map(
+            (content) => `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`,
+        );
+        events.push("data: [DONE]\n\n");
+        const emissions = [];
+        let emissionsBeforeLastChunk = null;
+        global.fetch = async () => {
+            const stream = new ReadableStream({
+                start(controller) {
+                    const encoder = new TextEncoder();
+                    controller.enqueue(encoder.encode(events[0]));
+                    setTimeout(() => {
+                        emissionsBeforeLastChunk = emissions.slice();
+                        controller.enqueue(encoder.encode(events[1]));
+                        controller.enqueue(encoder.encode(events[2]));
+                        controller.close();
+                    }, 30);
+                },
+            });
+            return new Response(stream, {
+                status: 200,
+                headers: { "content-type": "text/event-stream" },
+            });
+        };
+
+        const result = await translateCues(
+            [{ text: "Welcome" }, { text: "Farewell" }],
+            config,
+            { onCueTranslated: (index, text) => emissions.push([index, text]) },
+        );
+        assert.deepEqual(result, ["欢迎", "告别"]);
+        assert.deepEqual(emissionsBeforeLastChunk, [[0, "欢迎"]]);
+        assert.deepEqual(emissions, [[0, "欢迎"], [1, "告别"]]);
+    });
+
+    it("still emits items when a gateway ignores stream=true and returns plain JSON", async function () {
+        const config = getSubtitleConfig({
+            customApiBaseUrl: "https://example.com/v1",
+            customApiKey: "custom-secret",
+            customModel: "provider/model-name",
+            translationProvider: "custom",
+            sourceLang: "de",
+            targetLang: "zh-CN",
+        });
+        global.fetch = async () => ({
+            ok: true,
+            status: 200,
+            statusText: "OK",
+            headers: { get: () => "application/json" },
+            async text() {
+                return JSON.stringify({
+                    choices: [{ message: { content: JSON.stringify({ translations: ["你好", "再见"] }) } }],
+                });
+            },
+        });
+
+        const emissions = [];
+        const result = await translateCustomAIBatch(["Hallo", "Tschüss"], config, {
+            stream: true,
+            onItem: (index, text) => emissions.push([index, text]),
+        });
+        assert.deepEqual(result, ["你好", "再见"]);
+        assert.deepEqual(emissions, [[0, "你好"], [1, "再见"]]);
+    });
+
 });

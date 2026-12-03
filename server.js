@@ -143,9 +143,42 @@ function createApp() {
                     cues.push({ start, end, text });
                 }
 
+                const taskId = String(req.body.batchId || "local-subtitle-batch").slice(0, 128);
+
+                // Streaming mode (opt-in via Accept: application/x-ndjson):
+                // one {"id","text"} line per cue, flushed the moment that
+                // cue's translation is known, then a final {"done":true}
+                // line. Clients that do not ask keep the single-JSON
+                // response below, unchanged.
+                if (String(req.headers.accept || "").includes("application/x-ndjson")) {
+                    res.status(200);
+                    res.set({
+                        "Content-Type": "application/x-ndjson; charset=utf-8",
+                        "Cache-Control": "no-cache, no-transform",
+                        "X-Accel-Buffering": "no",
+                    });
+                    res.flushHeaders();
+                    try {
+                        await translateCues(cues, { ...config, __translationTaskId: taskId }, {
+                            onCueTranslated: (cueIndex, text) => {
+                                const subtitle = subtitles[cueIndex];
+                                if (!subtitle || !text || res.writableEnded) return;
+                                res.write(`${JSON.stringify({ id: String(subtitle.id), text })}\n`);
+                            },
+                        });
+                        res.write(`${JSON.stringify({ success: true, batchId: req.body.batchId || null, done: true })}\n`);
+                    } catch (error) {
+                        if (!res.writableEnded) {
+                            res.write(`${JSON.stringify({ error: error.message || "Translation failed" })}\n`);
+                        }
+                    }
+                    res.end();
+                    return;
+                }
+
                 const translations = await translateCues(cues, {
                     ...config,
-                    __translationTaskId: String(req.body.batchId || "local-subtitle-batch").slice(0, 128),
+                    __translationTaskId: taskId,
                 });
                 res.json({
                     success: true,
